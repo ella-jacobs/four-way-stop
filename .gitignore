@@ -1,0 +1,15 @@
+# The TLA+ tools jar is downloaded by `make fetch`, never committed.
+tools/
+*.jar
+
+# TLC scratch output: fingerprint sets, state queues, generated trace specs.
+build/
+states/
+*_TTrace_*.tla
+*_TTrace_*.bin
+*.out
+
+# OS / editor cruft
+.DS_Store
+.vscode/
+.idea/
