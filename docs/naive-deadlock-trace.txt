@@ -14,16 +14,16 @@ state = [ N |-> "approaching",
   E |-> "approaching",
   W |-> "approaching" ]
 
-State 2: <Arrive line 34, col 3 to line 35, col 45 of module FourWayStop_Naive>
+State 2: <Arrive line 51, col 3 to line 52, col 45 of module FourWayStop_Naive>
 state = [N |-> "waiting", S |-> "approaching", E |-> "approaching", W |-> "approaching"]
 
-State 3: <Arrive line 34, col 3 to line 35, col 45 of module FourWayStop_Naive>
+State 3: <Arrive line 51, col 3 to line 52, col 45 of module FourWayStop_Naive>
 state = [N |-> "waiting", S |-> "waiting", E |-> "approaching", W |-> "approaching"]
 
-State 4: <Arrive line 34, col 3 to line 35, col 45 of module FourWayStop_Naive>
+State 4: <Arrive line 51, col 3 to line 52, col 45 of module FourWayStop_Naive>
 state = [N |-> "waiting", S |-> "waiting", E |-> "waiting", W |-> "approaching"]
 
-State 5: <Arrive line 34, col 3 to line 35, col 45 of module FourWayStop_Naive>
+State 5: <Arrive line 51, col 3 to line 52, col 45 of module FourWayStop_Naive>
 state = [N |-> "waiting", S |-> "waiting", E |-> "waiting", W |-> "waiting"]
 
 135 states generated, 71 distinct states found, 26 states left on queue.
