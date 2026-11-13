@@ -22,6 +22,10 @@ set -u
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TLA2TOOLS="${TLA2TOOLS:-$ROOT/tools/tla2tools.jar}"
+# run_tlc changes directory before starting Java, so a relative jar path
+# (e.g. the Makefile's default tools/tla2tools.jar) must be made absolute
+# against the directory the caller ran us from.
+[[ "$TLA2TOOLS" == /* ]] || TLA2TOOLS="$PWD/$TLA2TOOLS"
 JAVA="${JAVA:-java}"
 BUILD="$ROOT/build"
 TRACE_FILE="$ROOT/docs/naive-deadlock-trace.txt"
