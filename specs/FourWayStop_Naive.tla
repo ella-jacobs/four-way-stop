@@ -1,4 +1,4 @@
-------------------------- MODULE FourWayStop_Naive -------------------------
+------------------------- MODULE FourWayStop_Naive --------------------------
 (***************************************************************************)
 (* The NAIVE four-way stop: pure "yield to the car on your right," with    *)
 (* NO tie-break.  This is the intuitive rule everyone learns in driver's   *)
@@ -11,7 +11,7 @@
 (* same circular-wait deadlock as Dining Philosophers.                     *)
 (*                                                                         *)
 (* VARIABLES                                                               *)
-(*   state   state[c] \in {"approaching","waiting","crossing","gone"}      *)
+(*   state   each car's phase: approaching, waiting, crossing or gone      *)
 (*                                                                         *)
 (* ACTIONS                                                                 *)
 (*   Arrive(c)  c reaches the stop line                                    *)

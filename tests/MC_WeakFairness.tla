@@ -1,4 +1,4 @@
---------------------------- MODULE MC_WeakFairness ---------------------------
+-------------------------- MODULE MC_WeakFairness ---------------------------
 (***************************************************************************)
 (* Test model: the fixed spec with WEAK fairness on Enter instead of       *)
 (* strong fairness.                                                        *)

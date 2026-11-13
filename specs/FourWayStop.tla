@@ -1,4 +1,4 @@
----------------------------- MODULE FourWayStop ----------------------------
+---------------------------- MODULE FourWayStop -----------------------------
 (***************************************************************************)
 (* Formal model of a FOUR-WAY STOP where four cars (from North, South,     *)
 (* East, West) each make a RIGHT TURN.                                     *)

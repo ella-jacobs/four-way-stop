@@ -1,4 +1,4 @@
-------------------------- MODULE MC_NaiveStuckStates -------------------------
+------------------------ MODULE MC_NaiveStuckStates -------------------------
 (***************************************************************************)
 (* Test model: every stuck state of the NAIVE spec, not just the first one *)
 (* TLC happens to report.                                                  *)
