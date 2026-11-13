@@ -1,12 +1,13 @@
 # Makefile -- entry points for model-checking the four-way stop specs.
 #
-#   make fetch   download the pinned TLA+ tools jar into tools/ (not committed)
-#   make check   run every model in TLC and assert the expected verdicts
-#   make test    same as make check
-#   make trace   regenerate docs/naive-deadlock-trace.txt from a fresh TLC run
-#   make naive   show TLC's raw output for the naive (deadlocking) spec
-#   make fixed   show TLC's raw output for the fixed spec
-#   make clean   remove TLC scratch output
+#   make fetch     download the pinned TLA+ tools jar into tools/ (not committed)
+#   make check     run every model in TLC and assert the expected verdicts
+#   make selftest  test check.sh's own error handling (no Java or jar needed)
+#   make test      selftest, then check
+#   make trace     regenerate docs/naive-deadlock-trace.txt from a fresh TLC run
+#   make naive     show TLC's raw output for the naive (deadlocking) spec
+#   make fixed     show TLC's raw output for the fixed spec
+#   make clean     remove TLC scratch output
 #
 # Override JAVA or TLA2TOOLS on the command line if needed, e.g.
 #   make check TLA2TOOLS=$HOME/Downloads/tla2tools.jar
@@ -27,13 +28,17 @@ export JAVA TLA2TOOLS
 TLC := $(JAVA) -XX:+UseParallelGC -cp $(abspath $(TLA2TOOLS)) tlc2.TLC \
        -workers 1 -fp 0 -cleanup
 
-.PHONY: check test trace naive fixed fetch clean
+.PHONY: check selftest test trace naive fixed fetch clean
 
 check:
 	@scripts/check.sh
 
-# Alias so the usual "run the tests" command works too.
-test: check
+selftest:
+	@scripts/selftest.sh
+
+# The usual "run the tests" command: the self-test first (fast, no Java),
+# then every model.
+test: selftest check
 
 trace:
 	@scripts/check.sh --write-trace

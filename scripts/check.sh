@@ -9,14 +9,19 @@
 # Usage:
 #   scripts/check.sh                 run every case and compare the saved trace
 #   scripts/check.sh --write-trace   run every case and rewrite the saved trace
-#                                    (docs/naive-deadlock-trace.txt) instead
+#                                    (docs/naive-deadlock-trace.txt) instead;
+#                                    the file is written only if the naive run
+#                                    ended in the standoff, so a broken run
+#                                    never replaces a good trace
 #
 # Environment:
 #   TLA2TOOLS  path to tla2tools.jar     (default: tools/tla2tools.jar)
 #   JAVA       java executable           (default: java on PATH)
 #
-# Exit status: 0 if every case matched, 1 if any case did not, 2 if the
-# jar or java is missing.
+# Exit status: 0 if every case matched, 1 if any case did not, 2 for a bad
+# argument or if java, the jar or the pinned TLC release is missing.
+#
+# scripts/selftest.sh tests this script's error handling with a fake java.
 
 # No `set -e`: TLC's non-zero exit codes are the results under test, so each
 # one is captured and compared instead of aborting the script.
@@ -43,13 +48,40 @@ readonly MSG_DEADLOCK="Error: Deadlock reached."
 readonly MSG_SAFETY="Error: Invariant Safety is violated."
 readonly MSG_LIVENESS="Error: Temporal properties were violated."
 
+# The messages above, the saved trace and the field order of printed records
+# are all TLC 2.19's (tla2tools v1.7.4, the jar `make fetch` pins). Other
+# releases word things differently, so any other version is refused up front.
+readonly TLC_BANNER="TLC2 Version 2.19 "
+
+# Lines each config must contain. A run alone cannot notice one of these
+# being deleted: "no error" stays "no error" with fewer properties, and the
+# naive spec deadlocks with or without its invariants.
+readonly REQUIRED_CONFIG_LINES='
+specs/FourWayStop_Naive.cfg    INVARIANT TypeOK
+specs/FourWayStop_Naive.cfg    INVARIANT Safety
+tests/MC_NaiveStuckStates.cfg  INVARIANT StuckOnlyInStandoffOrDone
+specs/FourWayStop.cfg          INVARIANT TypeOK
+specs/FourWayStop.cfg          INVARIANT Safety
+specs/FourWayStop.cfg          PROPERTY Liveness
+specs/FourWayStop.cfg          PROPERTY NoStarvation
+tests/MC_WeakFairness.cfg      PROPERTY Liveness
+tests/MC_WeakFairness.cfg      PROPERTY NoStarvation
+'
+
 # One worker and a fixed fingerprint index make the breadth-first search
 # order, and therefore the printed counterexample, the same on every run.
 # That is what lets us compare the committed trace file byte for byte.
 readonly TLC_FLAGS=(-workers 1 -fp 0 -cleanup)
 
+usage() { echo "usage: scripts/check.sh [--write-trace]"; }
+
 write_trace=false
-[[ "${1:-}" == "--write-trace" ]] && write_trace=true
+case "$#:${1:-}" in
+  0:)               ;;
+  1:--write-trace)  write_trace=true ;;
+  1:-h | 1:--help)  usage; exit 0 ;;
+  *)                usage >&2; exit 2 ;;
+esac
 
 failures=0
 
@@ -60,26 +92,35 @@ log() { printf '  %-5s %s\n' "$1" "$2"; }
 pass() { log PASS "$1"; }
 fail() { log FAIL "$1"; failures=$((failures + 1)); }
 
+# tlc ARG... -- run TLC from the jar with this repo's JVM settings and pass
+# ARG... to it; returns TLC's exit code.
+#   ParallelGC      the collector TLC asks for (it warns without it)
+#   java.io.tmpdir  TLC unpacks standard modules such as Naturals.tla into
+#                   the temp folder and logs their path; keeping them in
+#                   build/tmp keeps system paths out of the logs
+#   TLA-Library     specs/, so test modules can `EXTENDS FourWayStop`
+tlc() {
+  "$JAVA" -XX:+UseParallelGC -Djava.io.tmpdir="$BUILD/tmp" \
+    -DTLA-Library="$ROOT/specs" -cp "$TLA2TOOLS" tlc2.TLC "$@"
+}
+
 # run_tlc DIR MODULE -- run TLC on DIR/MODULE.tla with DIR/MODULE.cfg.
 #   DIR     directory holding the module, relative to the repo root
 #           (specs or tests)
 #   MODULE  module name without extension
 # Prints TLC's combined output to stdout and returns TLC's exit code.
 # Side effects: writes TLC's state files under build/MODULE (removed by
-# -cleanup on success). specs/ is on TLA-Library so test modules in tests/
-# can `EXTENDS FourWayStop`. ParallelGC is the collector TLC asks for; it
-# prints a warning without it.
+# -cleanup on success).
 run_tlc() {
   local dir="$1" module="$2"
-  (cd "$ROOT/$dir" && "$JAVA" -XX:+UseParallelGC -DTLA-Library="$ROOT/specs" \
-     -cp "$TLA2TOOLS" tlc2.TLC "${TLC_FLAGS[@]}" \
-     -metadir "$BUILD/$module" -config "$module.cfg" "$module.tla" 2>&1)
+  (cd "$ROOT/$dir" && tlc "${TLC_FLAGS[@]}" -metadir "$BUILD/$module" \
+     -config "$module.cfg" "$module.tla" 2>&1)
 }
 
 # strip_root -- copy stdin to stdout with every "$ROOT/" prefix removed, so
 # a saved log names specs/FourWayStop.tla instead of a machine-specific
-# absolute path and can be shared as is. awk's index() matches literally,
-# so characters in the path that are special to sed or regexes are safe.
+# absolute path. awk's index() matches literally, so characters in the path
+# that are special to sed or regexes are safe.
 strip_root() {
   ROOT_PREFIX="$ROOT/" awk '
     {
@@ -126,6 +167,7 @@ HEADER
 # Side effects: counts a failure on mismatch; leaves the output (paths made
 # repo-relative) in build/NAME.out for debugging; sets LAST_OUTPUT for
 # follow-up assertions.
+# Returns 0 on PASS and 1 on FAIL, so callers can act on the verdict.
 expect() {
   local name="$1" dir="$2" module="$3" want_exit="$4" want_text="$5"
   local out code
@@ -136,31 +178,89 @@ expect() {
     pass "$name: exit $code, \"$want_text\""
   else
     fail "$name: wanted exit $want_exit + \"$want_text\", got exit $code (see build/$name.out)"
+    return 1
   fi
 }
 
-# Fail fast with a clear message instead of a Java stack trace.
-if ! command -v "$JAVA" >/dev/null 2>&1; then
-  echo "check.sh: java not found (set JAVA=/path/to/java)" >&2; exit 2
-fi
-if [[ ! -f "$TLA2TOOLS" ]]; then
-  echo "check.sh: $TLA2TOOLS not found (run 'make fetch' or set TLA2TOOLS)" >&2; exit 2
-fi
-mkdir -p "$BUILD"
+# check_configs -- one FAIL per line of REQUIRED_CONFIG_LINES missing from
+# its config (matched as a whole line), or a single PASS if none is.
+check_configs() {
+  local cfg kind prop missing=0
+  while read -r cfg kind prop; do
+    [[ -n "$cfg" ]] || continue
+    if ! grep -qxF "$kind $prop" "$ROOT/$cfg"; then
+      fail "configs: $cfg no longer has '$kind $prop'"
+      missing=1
+    fi
+  done <<<"$REQUIRED_CONFIG_LINES"
+  [[ $missing -eq 1 ]] || pass "configs: each .cfg still lists the properties its verdict relies on"
+}
+
+# preflight -- exit 2 with one clear message if the tools cannot run the
+# checks, instead of printing a FAIL for every model.
+preflight() {
+  local out banner
+  if ! command -v "$JAVA" >/dev/null 2>&1; then
+    echo "check.sh: java not found (install Java 11 or newer, or set JAVA=/path/to/java)" >&2
+    exit 2
+  fi
+  # macOS ships a /usr/bin/java that exists but only prints an error until
+  # a JDK is installed, so finding java is not enough.
+  if ! out="$("$JAVA" -version 2>&1)"; then
+    echo "check.sh: '$JAVA -version' failed: $(head -n 1 <<<"$out")" >&2
+    echo "check.sh: install Java 11 or newer, or set JAVA=/path/to/java" >&2
+    exit 2
+  fi
+  if [[ ! -f "$TLA2TOOLS" ]]; then
+    echo "check.sh: $TLA2TOOLS not found (run 'make fetch' or set TLA2TOOLS)" >&2
+    exit 2
+  fi
+  # Run with no arguments, TLC prints its version banner and exits without
+  # writing anything. The JVM may print notes first (and warns if the temp
+  # folder is missing), so look for the banner line rather than line 1.
+  mkdir -p "$BUILD/tmp"
+  out="$(tlc 2>&1)"
+  banner="$(grep -m 1 '^TLC2 Version ' <<<"$out")"
+  if [[ "$banner" != "$TLC_BANNER"* ]]; then
+    echo "check.sh: these checks are pinned to TLC 2.19 (tla2tools v1.7.4), but $TLA2TOOLS printed: ${banner:-$(head -n 1 <<<"$out")}" >&2
+    echo "check.sh: run 'make fetch' to get the pinned jar" >&2
+    exit 2
+  fi
+}
+
+preflight
 
 echo "TLC checks:"
+check_configs
 
 # 1. Naive spec: must deadlock, and the deadlock must be the four-way
 #    standoff (every car waiting), not some other stuck state.
-expect naive specs FourWayStop_Naive $EXIT_DEADLOCK "$MSG_DEADLOCK"
+naive_ok=true
+expect naive specs FourWayStop_Naive $EXIT_DEADLOCK "$MSG_DEADLOCK" || naive_ok=false
 trace="$(trace_header; extract_trace <<<"$LAST_OUTPUT")"
 final_state="$(grep '^state = ' <<<"$trace" | tail -n 1)"
-if [[ "$final_state" == *'N |-> "waiting"'*'S |-> "waiting"'*'E |-> "waiting"'*'W |-> "waiting"'* ]]; then
+# One car at a time: the order TLC prints a record's fields in is not part
+# of what is being checked.
+standoff=true
+for car in N S E W; do
+  [[ "$final_state" == *"$car |-> \"waiting\""* ]] || standoff=false
+done
+if $standoff; then
   pass "naive: deadlocked state has all four cars waiting"
 else
   fail "naive: deadlocked state is not the four-way standoff: $final_state"
+  naive_ok=false
 fi
-if $write_trace; then
+# The saved trace is only written or compared after a good naive run. A
+# broken run must not replace it, and must not print the "run 'make trace'"
+# hint either, because following that hint would replace it.
+if ! $naive_ok; then
+  if $write_trace; then
+    fail "naive: trace not written, because the naive run did not end in the standoff"
+  else
+    fail "naive: trace not compared, because the naive run did not end in the standoff"
+  fi
+elif $write_trace; then
   mkdir -p "$(dirname "$TRACE_FILE")"
   printf '%s\n' "$trace" > "$TRACE_FILE"
   log INFO "wrote ${TRACE_FILE#"$ROOT"/}"
@@ -174,8 +274,8 @@ fi
 expect naive-stuck-states tests MC_NaiveStuckStates $EXIT_OK "$MSG_OK"
 
 # 2. Fixed spec: TypeOK, Safety, deadlock freedom, Liveness, NoStarvation.
-#    "No error" would also be printed if the PROPERTY lines were dropped from
-#    the config, so confirm TLC really ran the temporal check.
+#    check_configs confirmed the config asks for them; this confirms TLC
+#    really ran a temporal check rather than skipping it.
 expect fixed specs FourWayStop $EXIT_OK "$MSG_OK"
 if grep -qE 'Checking [0-9]+ branches of temporal properties' <<<"$LAST_OUTPUT"; then
   pass "fixed: TLC checked the temporal properties"
