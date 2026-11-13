@@ -185,6 +185,7 @@ fi
 
 # 3. Variations of the fixed spec that show each piece is load-bearing.
 expect no-tiebreak   tests MC_NoTieBreak   $EXIT_DEADLOCK "$MSG_DEADLOCK"
+expect ticket-only   tests MC_TicketOnly   $EXIT_DEADLOCK "$MSG_DEADLOCK"
 expect no-mutex      tests MC_NoMutex      $EXIT_SAFETY   "$MSG_SAFETY"
 expect no-fairness   tests MC_NoFairness   $EXIT_LIVENESS "$MSG_LIVENESS"
 expect weak-fairness tests MC_WeakFairness $EXIT_OK       "$MSG_OK"
