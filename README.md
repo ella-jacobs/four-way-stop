@@ -8,6 +8,8 @@ Software) at Dartmouth.
 
 <!-- TODO(Ella): one or two sentences on why you built this -->
 
+![Two four-way-stop diagrams. Left, the naive rule: all four cars are waiting and each points to the car on its right, closing a red cycle, so no car may enter. Right, the fixed rule: the same cars hold arrival tickets 1 to 4, only W and E still have to yield, and N and S may enter.](docs/standoff.png)
+
 ## Demo
 
 ```
@@ -18,6 +20,7 @@ TLC checks:
   PASS  naive: docs/naive-deadlock-trace.txt matches TLC's output
   PASS  naive-stuck-states: exit 0, "Model checking completed. No error has been found."
   PASS  fixed: exit 0, "Model checking completed. No error has been found."
+  PASS  fixed: TLC checked the temporal properties
   PASS  no-tiebreak: exit 11, "Error: Deadlock reached."
   PASS  no-mutex: exit 12, "Error: Invariant Safety is violated."
   PASS  no-fairness: exit 13, "Error: Temporal properties were violated."
@@ -25,9 +28,11 @@ TLC checks:
 All checks passed.
 ```
 
-The whole run takes a few seconds.
+Seven TLC runs; the whole thing takes a few seconds.
 
-## The problem
+## How it works
+
+### The model
 
 Four cars, one from each direction (N, S, E, W), all turning right. The
 intersection is modeled as one shared resource: at most one car inside at a
@@ -50,7 +55,7 @@ right is W, W's right is S, S's right is E, and E's right is N:
               S
 ```
 
-## The two rules
+### The two rules
 
 **Naive** (`specs/FourWayStop_Naive.tla`): a waiting car may enter if the
 intersection is empty and nobody is waiting on its right.
@@ -70,6 +75,28 @@ CanEnter(c) ==
 
 The waiting car with the lowest ticket can always go, so the circle of
 waiting can never close.
+
+### How the checks work
+
+`make check` runs `scripts/check.sh`, which runs TLC once per model and
+compares TLC's exit code and message with that model's expected verdict.
+A pass for the naive spec means TLC *did* find the deadlock.
+
+```mermaid
+flowchart LR
+  make["make check"] --> sh["scripts/check.sh"]
+  sh -->|"one run per model"| tlc["TLC"]
+  tlc -->|"exit code + output"| cmp{"expected<br/>verdict?"}
+  cmp -->|"yes"| pass["PASS"]
+  cmp -->|"no"| fail["FAIL<br/>log kept in build/"]
+  models["naive and fixed spec in specs/<br/>five test models in tests/"] --> tlc
+```
+
+For the naive spec, the script also checks that the deadlock is the
+four-way standoff and that the saved trace in `docs/` still matches what
+TLC prints. For the fixed spec, it checks that TLC really ran the temporal
+properties. Design notes and the edge cases behind each check are in
+[`DESIGN.md`](DESIGN.md).
 
 ## What TLC found
 
@@ -124,27 +151,22 @@ The last one shows that strong fairness on `Enter` is more than this model
 needs. Every behavior keeps making progress until all cars are gone, so
 `Enter` cannot be switched on and off forever, and weak fairness is enough.
 
-## How it works
+## Quick start
 
-`make check` runs `scripts/check.sh`, which runs TLC once per model and
-compares TLC's exit code and message with the expected verdict. A pass for
-the naive spec means TLC *did* find the deadlock. The script also checks
-that the deadlock is the four-way standoff and that the saved trace still
-matches what TLC prints. Design notes and the edge cases behind each check
-are in [`DESIGN.md`](DESIGN.md).
-
-## Setup
-
-You need Java 11 or newer and `make`. The TLA+ tools are a single jar,
-which is not checked in:
+You need Java 11 or newer and `make`. `make fetch` also uses `curl` and
+`shasum`, which macOS and most Linux distributions include.
 
 ```bash
+git clone https://github.com/ella-jacobs/four-way-stop.git
+cd four-way-stop
 make fetch    # downloads tla2tools.jar v1.7.4 into tools/ and verifies its SHA-256
+make check    # runs every model and asserts each verdict
 ```
 
-Or download `tla2tools.jar` from the
-[TLA+ releases page](https://github.com/tlaplus/tlaplus/releases/tag/v1.7.4)
-yourself and point at it with `TLA2TOOLS=/path/to/tla2tools.jar`.
+The TLA+ tools are a single jar and are not checked in. To use a copy you
+already have, skip `make fetch` and point at it instead:
+`make check TLA2TOOLS=/path/to/tla2tools.jar` (the pinned release is on the
+[TLA+ releases page](https://github.com/tlaplus/tlaplus/releases/tag/v1.7.4)).
 
 ## Run the checks
 
@@ -153,28 +175,38 @@ make check    # every model, verdicts asserted (also: make test)
 make naive    # raw TLC output for the naive spec
 make fixed    # raw TLC output for the fixed spec
 make trace    # regenerate docs/naive-deadlock-trace.txt
+make clean    # remove TLC's scratch output in build/
 ```
 
 If `java` is not on your `PATH`, pass it in: `make check JAVA=/path/to/java`.
+When a check fails, TLC's full output for that model is in `build/<name>.out`.
 
 ## Project structure
 
 ```
 specs/
-  FourWayStop_Naive.tla   pure yield-to-the-right (deadlocks on purpose)
-  FourWayStop_Naive.cfg   TLC config: TypeOK, Safety, deadlock check
-  FourWayStop.tla         yield-to-the-right + first-come ticket tie-break
-  FourWayStop.cfg         TLC config: TypeOK, Safety, Liveness, NoStarvation
-tests/
-  MC_NaiveStuckStates.*   every stuck state of the naive spec is the standoff
-                          or the all-gone end
-  MC_*.tla / MC_*.cfg     (the rest) the fixed spec with one definition
-                          swapped out
-scripts/check.sh          runs all models and asserts each verdict
-docs/naive-deadlock-trace.txt   TLC's counterexample for the naive spec
-DESIGN.md                 design notes, edge cases, expected verdicts
-Makefile                  fetch / check / trace / naive / fixed
+  FourWayStop_Naive.tla     pure yield-to-the-right (deadlocks on purpose)
+  FourWayStop_Naive.cfg     TLC config: TypeOK, Safety, deadlock check
+  FourWayStop.tla           yield-to-the-right + first-come ticket tie-break
+  FourWayStop.cfg           TLC config: TypeOK, Safety, Liveness, NoStarvation
+tests/                      each test is a .tla module plus its .cfg
+  MC_NaiveStuckStates       every stuck state of the naive spec is the
+                            standoff or the all-gone end
+  MC_NoTieBreak             fixed spec without the ticket comparison
+  MC_NoMutex                fixed spec without the "intersection is empty" guard
+  MC_NoFairness             fixed spec with no fairness assumption
+  MC_WeakFairness           fixed spec with weak fairness on Enter
+scripts/check.sh            runs every model and asserts each verdict
+docs/
+  naive-deadlock-trace.txt  TLC's counterexample for the naive spec
+  standoff.png              the diagram at the top of this README
+DESIGN.md                   design notes, edge cases, expected verdicts
+Makefile                    fetch / check / test / trace / naive / fixed / clean
+LICENSE                     MIT
 ```
+
+`tools/` (the downloaded jar) and `build/` (TLC output) are created on demand
+and ignored by git.
 
 ## Changes since the course version
 
