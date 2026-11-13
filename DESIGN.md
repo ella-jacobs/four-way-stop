@@ -39,7 +39,11 @@ assertion.
 - **`AllGone` stutter step in the fixed spec only.** Once every car has left
   there is nothing to do, and TLC would call that terminal state a deadlock.
   The fixed spec allows an explicit "do nothing" step there. The naive spec
-  leaves it out on purpose so TLC reports the real standoff.
+  is kept as submitted, without it. Adding it would not hide the standoff,
+  because `AllGone` is only enabled once every car has left; leaving it out
+  just makes the all-gone end a second, harmless deadlock. Breadth-first
+  search reaches the standoff first, and `MC_NaiveStuckStates` shows these
+  two are the only stuck states.
 - **Tests as config overrides, not copied specs.** Each test module
   `EXTENDS` the spec it tests. The fixed-spec variations swap exactly one
   definition through the `.cfg` file (`Name <- Replacement`);

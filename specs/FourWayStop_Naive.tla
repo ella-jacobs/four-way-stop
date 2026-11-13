@@ -72,10 +72,12 @@ Exit(c) ==
   /\ state' = [state EXCEPT ![c] = "gone"]
 
 (* Deliberately NO AllGone stutter: we WANT TLC to surface the deadlock.   *)
-(* Side effect: the harmless "everyone has left" state is also a           *)
-(* deadlock here.  TLC searches breadth-first, so it reaches the 4-step    *)
-(* standoff long before that 12-step end state, and scripts/check.sh       *)
-(* asserts the reported deadlock really is the standoff.                   *)
+(* (Adding AllGone would not actually hide the standoff, since it is only  *)
+(* enabled once every car is gone.  What leaving it out does is make the   *)
+(* harmless "everyone has left" state a second deadlock.  TLC searches     *)
+(* breadth-first, so it reaches the 4-step standoff long before that       *)
+(* 12-step end state; scripts/check.sh asserts the reported deadlock is    *)
+(* the standoff, and tests/MC_NaiveStuckStates checks every stuck state.)  *)
 Next == \E c \in Cars : Arrive(c) \/ Enter(c) \/ Exit(c)
 
 (* No fairness: a deadlock is a safety-style failure that fairness         *)
