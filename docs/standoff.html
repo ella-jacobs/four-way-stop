@@ -1,0 +1,137 @@
+<!doctype html>
+<!--
+  standoff.html -- source of docs/standoff.png, the diagram at the top of
+  the README: the naive rule's standoff (left) and how arrival tickets
+  break it (right). The left panel is State 5 of
+  docs/naive-deadlock-trace.txt; the tickets on the right follow that
+  trace's arrival order (N, S, E, W).
+
+  To regenerate the PNG (960 x 500 CSS pixels at 2x; the Inter font loads
+  from Google Fonts, so render it online):
+    "Google Chrome" --headless --hide-scrollbars --window-size=960,500 \
+      --force-device-scale-factor=2 --screenshot=standoff.png standoff.html
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Four-way stop diagram</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --neutral-4: #e8ecec; --neutral-6: #d9e0e0; --neutral-9: #8b9898;
+    --neutral-11: #606c6c; --neutral-12: #1c2424;
+    --teal-11: #17707f;
+    --green: #3AAA6A; --red: #E3001B;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #fff; }
+  body {
+    width: 960px; height: 500px; padding: 28px 32px 0;
+    border: 1px solid var(--neutral-6);
+    font-family: Inter, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    color: var(--neutral-12);
+  }
+  .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+  h2 { margin: 0; font-size: 19px; font-weight: 600; }
+  svg { display: block; width: 400px; height: 340px; margin: 6px auto 0; }
+  p { margin: 6px 0 0; font-size: 15px; line-height: 1.45; color: var(--neutral-11); }
+  .road { fill: var(--neutral-4); }
+  .dash { stroke: #fff; stroke-width: 2; stroke-dasharray: 8 6; }
+  .stop { stroke: var(--neutral-9); stroke-width: 3; }
+  .car { fill: #fff; stroke: var(--neutral-12); stroke-width: 1.5; }
+  .car.go { stroke: var(--green); stroke-width: 3; }
+  .label { font-size: 17px; font-weight: 700; fill: var(--neutral-12); text-anchor: middle; dominant-baseline: central; }
+  .wait { fill: none; stroke-width: 2.5; }
+  .wait.cycle { stroke: var(--red); }
+  .wait.plain { stroke: var(--neutral-11); }
+  .ticket { fill: #fff; stroke: var(--teal-11); stroke-width: 1.5; }
+  .num { font-size: 13px; font-weight: 700; fill: var(--teal-11); text-anchor: middle; dominant-baseline: central; }
+  .check { font-size: 18px; font-weight: 700; fill: var(--green); text-anchor: middle; dominant-baseline: central; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <marker id="head-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#E3001B"/>
+    </marker>
+    <marker id="head-neutral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#606c6c"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="panels">
+  <section>
+    <h2>Naive rule: deadlock</h2>
+    <svg viewBox="0 0 400 340" aria-hidden="true">
+      <g transform="translate(0,-10)">
+        <rect class="road" x="140" y="30" width="120" height="300"/>
+        <rect class="road" x="50" y="120" width="300" height="120"/>
+        <line class="dash" x1="200" y1="30" x2="200" y2="120"/>
+        <line class="dash" x1="200" y1="240" x2="200" y2="330"/>
+        <line class="dash" x1="50" y1="180" x2="140" y2="180"/>
+        <line class="dash" x1="260" y1="180" x2="350" y2="180"/>
+        <line class="stop" x1="140" y1="116" x2="200" y2="116"/>
+        <line class="stop" x1="200" y1="244" x2="260" y2="244"/>
+        <line class="stop" x1="264" y1="120" x2="264" y2="180"/>
+        <line class="stop" x1="136" y1="180" x2="136" y2="240"/>
+
+        <path class="wait cycle" marker-end="url(#head-red)" d="M148 86 Q106 86 106 184"/>
+        <path class="wait cycle" marker-end="url(#head-red)" d="M106 232 Q106 274 208 274"/>
+        <path class="wait cycle" marker-end="url(#head-red)" d="M252 274 Q294 274 294 176"/>
+        <path class="wait cycle" marker-end="url(#head-red)" d="M294 128 Q294 86 192 86"/>
+
+        <rect class="car" x="152" y="60" width="36" height="52" rx="7"/>
+        <rect class="car" x="212" y="248" width="36" height="52" rx="7"/>
+        <rect class="car" x="268" y="132" width="52" height="36" rx="7"/>
+        <rect class="car" x="80" y="192" width="52" height="36" rx="7"/>
+        <text class="label" x="170" y="86">N</text>
+        <text class="label" x="230" y="274">S</text>
+        <text class="label" x="294" y="150">E</text>
+        <text class="label" x="106" y="210">W</text>
+      </g>
+    </svg>
+    <p>State 5 of TLC's counterexample: every car is waiting for the car on its right, so no car may enter and nothing else can happen.</p>
+  </section>
+
+  <section>
+    <h2>Fixed rule: no deadlock</h2>
+    <svg viewBox="0 0 400 340" aria-hidden="true">
+      <g transform="translate(0,-10)">
+        <rect class="road" x="140" y="30" width="120" height="300"/>
+        <rect class="road" x="50" y="120" width="300" height="120"/>
+        <line class="dash" x1="200" y1="30" x2="200" y2="120"/>
+        <line class="dash" x1="200" y1="240" x2="200" y2="330"/>
+        <line class="dash" x1="50" y1="180" x2="140" y2="180"/>
+        <line class="dash" x1="260" y1="180" x2="350" y2="180"/>
+        <line class="stop" x1="140" y1="116" x2="200" y2="116"/>
+        <line class="stop" x1="200" y1="244" x2="260" y2="244"/>
+        <line class="stop" x1="264" y1="120" x2="264" y2="180"/>
+        <line class="stop" x1="136" y1="180" x2="136" y2="240"/>
+
+        <path class="wait plain" marker-end="url(#head-neutral)" d="M106 232 Q106 274 208 274"/>
+        <path class="wait plain" marker-end="url(#head-neutral)" d="M294 128 Q294 86 192 86"/>
+
+        <rect class="car go" x="152" y="60" width="36" height="52" rx="7"/>
+        <rect class="car go" x="212" y="248" width="36" height="52" rx="7"/>
+        <rect class="car" x="268" y="132" width="52" height="36" rx="7"/>
+        <rect class="car" x="80" y="192" width="52" height="36" rx="7"/>
+        <text class="label" x="170" y="86">N</text>
+        <text class="label" x="230" y="274">S</text>
+        <text class="label" x="294" y="150">E</text>
+        <text class="label" x="106" y="210">W</text>
+
+        <circle class="ticket" cx="170" cy="44" r="12"/><text class="num" x="170" y="44">1</text>
+        <circle class="ticket" cx="230" cy="316" r="12"/><text class="num" x="230" y="316">2</text>
+        <circle class="ticket" cx="336" cy="150" r="12"/><text class="num" x="336" y="150">3</text>
+        <circle class="ticket" cx="64" cy="210" r="12"/><text class="num" x="64" y="210">4</text>
+      </g>
+    </svg>
+    <p>The same arrivals, each with an arrival ticket. A car yields only to a car on its right that arrived earlier, so N and S (green) may enter, one at a time.</p>
+  </section>
+</div>
+</body>
+</html>
