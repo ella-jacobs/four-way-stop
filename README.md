@@ -203,6 +203,7 @@ docs/
 DESIGN.md                   design notes, edge cases, expected verdicts
 Makefile                    fetch / check / test / trace / naive / fixed / clean
 LICENSE                     MIT
+.github/workflows/ci.yml    runs make check on every push (Java 11 and 21)
 ```
 
 `tools/` (the downloaded jar) and `build/` (TLC output) are created on demand

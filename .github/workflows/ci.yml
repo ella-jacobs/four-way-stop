@@ -1,0 +1,45 @@
+# CI: run `make check` (every TLC model, each verdict asserted) on every push
+# and pull request, exactly as a contributor would run it locally.
+#
+# Java 11 is the minimum the README promises; 21 is a current LTS. Actions
+# are pinned to full commit SHAs (tag in the trailing comment) so a moved
+# tag cannot change what runs.
+
+name: check
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tlc:
+    name: TLC models (Java ${{ matrix.java }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ["11", "21"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+
+      # Downloads the pinned tla2tools.jar and refuses it unless the SHA-256
+      # matches the one in the Makefile.
+      - name: Fetch the TLA+ tools
+        run: make fetch
+
+      - name: Run every model and assert its verdict
+        run: make check
+
+      # check.sh keeps each model's full TLC output in build/; print it so a
+      # failure can be read from the job log.
+      - name: Show TLC output
+        if: failure() && hashFiles('build/*.out') != ''
+        run: tail -n +1 build/*.out
