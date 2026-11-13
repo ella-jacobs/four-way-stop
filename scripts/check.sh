@@ -141,6 +141,9 @@ else
   log FAIL "naive: docs/naive-deadlock-trace.txt is missing or stale (run 'make trace')"
   failures=$((failures + 1))
 fi
+# TLC stops at the first deadlock, so check the naive spec's other stuck
+# states separately: each one must be the standoff or the all-gone end.
+expect naive-stuck-states "$ROOT/tests" MC_NaiveStuckStates $EXIT_OK "Model checking completed. No error has been found."
 
 # 2. Fixed spec: TypeOK, Safety, deadlock freedom, Liveness, NoStarvation.
 expect fixed "$ROOT/specs" FourWayStop $EXIT_OK "Model checking completed. No error has been found."

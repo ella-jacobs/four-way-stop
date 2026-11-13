@@ -16,6 +16,7 @@ TLC checks:
   PASS  naive: exit 11, "Error: Deadlock reached."
   PASS  naive: deadlocked state has all four cars waiting
   PASS  naive: docs/naive-deadlock-trace.txt matches TLC's output
+  PASS  naive-stuck-states: exit 0, "Model checking completed. No error has been found."
   PASS  fixed: exit 0, "Model checking completed. No error has been found."
   PASS  no-tiebreak: exit 11, "Error: Deadlock reached."
   PASS  no-mutex: exit 12, "Error: Invariant Safety is violated."
@@ -89,6 +90,12 @@ with a 4-step counterexample. The full trace is in
 In state 5 every car is waiting on the car to its right, so no car may
 enter. This is the same circular wait as Dining Philosophers.
 
+TLC stops at the first deadlock, so a separate test model
+(`tests/MC_NaiveStuckStates`) turns deadlock checking off and checks every
+reachable state of the naive spec: whenever no step is possible, either all
+four cars are waiting or all four are gone. With three or fewer cars waiting,
+someone can always move.
+
 **Fixed spec: no error.** TLC explores the full state space, 1,621 states
 generated (889 distinct, depth 13), and finds:
 
@@ -103,8 +110,8 @@ generated (889 distinct, depth 13), and finds:
 The liveness results assume fairness: weak fairness on `Arrive` and `Exit`,
 strong fairness on `Enter`.
 
-**How we know the checks mean something.** Each test model in `tests/`
-removes one piece of the fixed spec and confirms TLC notices:
+**How we know the checks mean something.** The other test models in
+`tests/` each remove one piece of the fixed spec and confirm TLC notices:
 
 | Test | Change | TLC result |
 |---|---|---|
@@ -159,7 +166,10 @@ specs/
   FourWayStop.tla         yield-to-the-right + first-come ticket tie-break
   FourWayStop.cfg         TLC config: TypeOK, Safety, Liveness, NoStarvation
 tests/
-  MC_*.tla / MC_*.cfg     the fixed spec with one definition swapped out
+  MC_NaiveStuckStates.*   every stuck state of the naive spec is the standoff
+                          or the all-gone end
+  MC_*.tla / MC_*.cfg     (the rest) the fixed spec with one definition
+                          swapped out
 scripts/check.sh          runs all models and asserts each verdict
 docs/naive-deadlock-trace.txt   TLC's counterexample for the naive spec
 DESIGN.md                 design notes, edge cases, expected verdicts
