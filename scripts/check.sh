@@ -156,6 +156,10 @@ trace_header() {
 # Read it as: all four cars arrive one after another, and in State 5 every
 # car is waiting on the car to its right (N->W->S->E->N), so no Enter step is
 # enabled and nothing else can happen.
+#
+# Locations such as "line 51, col 3" are line numbers in the spec, so any
+# edit above Arrive, even to a comment, needs `make trace`. The comparison
+# assumes the pinned tla2tools v1.7.4 (TLC 2.19).
 
 HEADER
 }
