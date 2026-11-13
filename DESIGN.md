@@ -15,12 +15,13 @@ tests/MC_*.tla + .cfg         test models, each with a known expected verdict
                               of the fixed spec
 scripts/check.sh              runs every model in TLC and compares the verdict
                               to the expected one; non-zero exit on any mismatch
-Makefile                      fetch / check / trace entry points
+Makefile                      fetch / check / trace / naive / fixed / clean
 docs/naive-deadlock-trace.txt the counterexample TLC prints for the naive spec
 ```
 
 Data flow: `make check` -> `scripts/check.sh` -> one TLC run per model ->
-the script reads TLC's exit code and output and prints PASS/FAIL per model.
+the script reads TLC's exit code and output and prints PASS or FAIL for each
+assertion.
 
 ## Why it is shaped this way
 
@@ -49,10 +50,10 @@ the script reads TLC's exit code and output and prints PASS/FAIL per model.
 
 | # | Situation | What must happen | Checked by |
 |---|-----------|------------------|------------|
-| 1 | All four cars waiting at once | Naive: circular wait, deadlock. Fixed: the car with the lowest ticket goes. | `naive` (expects deadlock), `fixed` (expects no deadlock) |
+| 1 | All four cars waiting at once | Naive: circular wait, deadlock. Fixed: the waiting car with the lowest ticket can always go. | `naive` (expects deadlock), `fixed` (expects no deadlock) |
 | 2 | Fewer than four cars waiting | Someone can always go, even under the naive rule; the cycle needs all four links. | `naive-stuck-states`: in every reachable naive state with no enabled step, all four cars are waiting or all four are gone. |
-| 3 | My right-hand neighbour has not arrived (ticket 0) | I may go. The `state[r] # "waiting"` clause decides this before tickets are compared, so ticket 0 never wins a comparison by accident. | `fixed` (Safety, deadlock freedom, liveness) |
-| 4 | My right-hand neighbour already left (keeps an old ticket) | I may go; a car that is gone is not waiting. | `fixed` |
+| 3 | My right-hand neighbor has not arrived (ticket 0) | I may go. The `state[r] # "waiting"` clause decides this before tickets are compared, so ticket 0 never wins a comparison by accident. | `fixed` (Safety, deadlock freedom, liveness) |
+| 4 | My right-hand neighbor already left (keeps an old ticket) | I may go; a car that is gone is not waiting. | `fixed` |
 | 5 | Someone is already in the intersection | Nobody else enters. | `Safety` invariant in `fixed`; `no-mutex` shows the invariant is not vacuous. |
 | 6 | Every car has left | Not a deadlock in the fixed spec (stutter step). | `fixed` passes with deadlock checking on. |
 | 7 | The tie-break line is removed | The fixed spec must fall back to the naive deadlock. | `no-tiebreak` (expects deadlock) |
@@ -64,9 +65,9 @@ the script reads TLC's exit code and output and prints PASS/FAIL per model.
 
 | Name | Model | Expected verdict | TLC exit code |
 |------|-------|------------------|---------------|
-| `naive` | `specs/FourWayStop_Naive` | deadlock, final state has all four cars `"waiting"` | 11 |
+| `naive` | `specs/FourWayStop_Naive` | deadlock; the final state has all four cars `"waiting"`, and the saved trace matches | 11 |
 | `naive-stuck-states` | `tests/MC_NaiveStuckStates` | no error: every stuck state is the standoff or the all-gone end (deadlock check off) | 0 |
-| `fixed` | `specs/FourWayStop` | no error (TypeOK, Safety, deadlock freedom, Liveness, NoStarvation) | 0 |
+| `fixed` | `specs/FourWayStop` | no error (TypeOK, Safety, deadlock freedom, Liveness, NoStarvation), and the output shows the temporal properties were checked | 0 |
 | `no-tiebreak` | `tests/MC_NoTieBreak` | deadlock | 11 |
 | `no-mutex` | `tests/MC_NoMutex` | invariant `Safety` violated | 12 |
 | `no-fairness` | `tests/MC_NoFairness` | temporal property violated | 13 |
