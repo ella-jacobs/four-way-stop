@@ -1,6 +1,6 @@
 ---------------------------- MODULE FourWayStop ----------------------------
 (***************************************************************************)
-(* Formal model of a FOUR-WAY STOP where four cars (from North, South,    *)
+(* Formal model of a FOUR-WAY STOP where four cars (from North, South,     *)
 (* East, West) each make a RIGHT TURN.                                     *)
 (*                                                                         *)
 (* The intersection is treated as a single shared resource: at most one    *)
@@ -19,7 +19,7 @@
 (*                                                                         *)
 (* ACTIONS                                                                 *)
 (*   Arrive(c)  c reaches the stop line and takes a ticket                 *)
-(*   Enter(c)   c pulls into the empty intersection if it has the right   *)
+(*   Enter(c)   c pulls into the empty intersection if it has the right    *)
 (*              of way (see CanEnter)                                      *)
 (*   Exit(c)    c finishes its turn and leaves                             *)
 (*   AllGone    once every car has left, do nothing (stutter) forever      *)
@@ -63,8 +63,8 @@ VARIABLES
 
 vars == <<state, ticket, next>>
 
-(* Every variable always holds a value of the expected shape.  Checked as *)
-(* an invariant.  `next` never exceeds 5 (each car arrives once), so the  *)
+(* Every variable always holds a value of the expected shape.  Checked as  *)
+(* an invariant.  `next` never exceeds 5 (each car arrives once), so the   *)
 (* state space is finite even though the type says Nat.                    *)
 TypeOK ==
   /\ state  \in [Cars -> {"approaching", "waiting", "crossing", "gone"}]

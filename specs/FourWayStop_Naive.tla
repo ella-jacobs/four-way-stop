@@ -29,7 +29,7 @@ EXTENDS Naturals
 
 Cars == {"N", "S", "E", "W"}
 
-(* The car to each car's right; same 4-cycle as in FourWayStop.tla.       *)
+(* The car to each car's right; same 4-cycle as in FourWayStop.tla.        *)
 RightOf == [c \in Cars |->
               IF c = "N" THEN "W"
               ELSE IF c = "W" THEN "S"
@@ -78,11 +78,11 @@ Exit(c) ==
 (* asserts the reported deadlock really is the standoff.                   *)
 Next == \E c \in Cars : Arrive(c) \/ Enter(c) \/ Exit(c)
 
-(* No fairness: a deadlock is a safety-style failure that fairness       *)
+(* No fairness: a deadlock is a safety-style failure that fairness         *)
 (* cannot fix, so none is assumed.                                         *)
 Spec == Init /\ [][Next]_vars
 
-(* No two distinct cars are in the intersection together.                 *)
+(* No two distinct cars are in the intersection together.                  *)
 Safety ==
   \A a, b \in Cars :
     (a # b) => ~(state[a] = "crossing" /\ state[b] = "crossing")
