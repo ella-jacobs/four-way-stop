@@ -30,13 +30,13 @@ TLC := $(JAVA) -XX:+UseParallelGC -cp $(abspath $(TLA2TOOLS)) tlc2.TLC \
 .PHONY: check test trace naive fixed fetch clean
 
 check:
-	scripts/check.sh
+	@scripts/check.sh
 
 # Alias so the usual "run the tests" command works too.
 test: check
 
 trace:
-	scripts/check.sh --write-trace
+	@scripts/check.sh --write-trace
 
 # TLC exits non-zero here because the naive spec deadlocks by design; `|| true`
 # keeps make from reporting that expected result as a build failure.
