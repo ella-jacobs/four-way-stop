@@ -17,10 +17,10 @@ EXTENDS FourWayStop_Naive
 AllWaiting == \A c \in Cars : state[c] = "waiting"
 
 (* Every car has crossed and left: the normal end of a run.                *)
-AllGone == \A c \in Cars : state[c] = "gone"
+EveryoneGone == \A c \in Cars : state[c] = "gone"
 
 (* If nothing can happen next, it is one of the two states above.  TLC     *)
 (* evaluates ENABLED Next per state, so this covers every stuck state.     *)
-StuckOnlyInStandoffOrDone == ~ENABLED Next => (AllWaiting \/ AllGone)
+StuckOnlyInStandoffOrDone == ~ENABLED Next => (AllWaiting \/ EveryoneGone)
 
 =============================================================================
