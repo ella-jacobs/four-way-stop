@@ -7,9 +7,9 @@
 # model is supposed to make it say". The naive spec is SUPPOSED to deadlock.
 #
 # Usage:
-#   scripts/check.sh                 run all cases, compare the saved trace
-#   scripts/check.sh --write-trace   also overwrite docs/naive-deadlock-trace.txt
-#                                    with the counterexample TLC prints today
+#   scripts/check.sh                 run every case and compare the saved trace
+#   scripts/check.sh --write-trace   run every case and rewrite the saved trace
+#                                    (docs/naive-deadlock-trace.txt) instead
 #
 # Environment:
 #   TLA2TOOLS  path to tla2tools.jar     (default: tools/tla2tools.jar)
@@ -18,6 +18,8 @@
 # Exit status: 0 if every case matched, 1 if any case did not, 2 if the
 # jar or java is missing.
 
+# No `set -e`: TLC's non-zero exit codes are the results under test, so each
+# one is captured and compared instead of aborting the script.
 set -u
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -30,11 +32,16 @@ JAVA="${JAVA:-java}"
 BUILD="$ROOT/build"
 TRACE_FILE="$ROOT/docs/naive-deadlock-trace.txt"
 
-# TLC exit codes (tlc2.output.EC.ExitStatus in the TLA+ tools source).
+# Verdicts: the exit code TLC returns (tlc2.output.EC.ExitStatus in the TLA+
+# tools source) and the line it prints with it. A case must match both.
 readonly EXIT_OK=0
 readonly EXIT_DEADLOCK=11
 readonly EXIT_SAFETY=12
 readonly EXIT_LIVENESS=13
+readonly MSG_OK="Model checking completed. No error has been found."
+readonly MSG_DEADLOCK="Error: Deadlock reached."
+readonly MSG_SAFETY="Error: Invariant Safety is violated."
+readonly MSG_LIVENESS="Error: Temporal properties were violated."
 
 # One worker and a fixed fingerprint index make the breadth-first search
 # order, and therefore the printed counterexample, the same on every run.
@@ -49,16 +56,22 @@ failures=0
 # log LEVEL MESSAGE -- the one place this script prints results.
 log() { printf '  %-5s %s\n' "$1" "$2"; }
 
+# pass MESSAGE / fail MESSAGE -- report one assertion; fail also counts it.
+pass() { log PASS "$1"; }
+fail() { log FAIL "$1"; failures=$((failures + 1)); }
+
 # run_tlc DIR MODULE -- run TLC on DIR/MODULE.tla with DIR/MODULE.cfg.
-#   DIR     directory holding the module (specs/ or tests/)
+#   DIR     directory holding the module, relative to the repo root
+#           (specs or tests)
 #   MODULE  module name without extension
 # Prints TLC's combined output to stdout and returns TLC's exit code.
 # Side effects: writes TLC's state files under build/MODULE (removed by
 # -cleanup on success). specs/ is on TLA-Library so test modules in tests/
-# can `EXTENDS FourWayStop`.
+# can `EXTENDS FourWayStop`. ParallelGC is the collector TLC asks for; it
+# prints a warning without it.
 run_tlc() {
   local dir="$1" module="$2"
-  (cd "$dir" && "$JAVA" -XX:+UseParallelGC -DTLA-Library="$ROOT/specs" \
+  (cd "$ROOT/$dir" && "$JAVA" -XX:+UseParallelGC -DTLA-Library="$ROOT/specs" \
      -cp "$TLA2TOOLS" tlc2.TLC "${TLC_FLAGS[@]}" \
      -metadir "$BUILD/$module" -config "$module.cfg" "$module.tla" 2>&1)
 }
@@ -107,11 +120,11 @@ HEADER
 }
 
 # expect NAME DIR MODULE WANT_EXIT WANT_TEXT
-#   Runs one model and records PASS or FAIL.
+#   Runs one model (see run_tlc for DIR and MODULE) and records PASS or FAIL.
 #   WANT_EXIT  TLC exit code this model must produce
 #   WANT_TEXT  a fixed string that must appear in TLC's output
-# Side effects: increments `failures` on mismatch; leaves the output (paths
-# made repo-relative) in build/NAME.out for debugging; sets LAST_OUTPUT for
+# Side effects: counts a failure on mismatch; leaves the output (paths made
+# repo-relative) in build/NAME.out for debugging; sets LAST_OUTPUT for
 # follow-up assertions.
 expect() {
   local name="$1" dir="$2" module="$3" want_exit="$4" want_text="$5"
@@ -120,10 +133,9 @@ expect() {
   strip_root <<<"$out" > "$BUILD/$name.out"
   LAST_OUTPUT="$out"
   if [[ $code -eq $want_exit ]] && grep -qF "$want_text" <<<"$out"; then
-    log PASS "$name: exit $code, \"$want_text\""
+    pass "$name: exit $code, \"$want_text\""
   else
-    log FAIL "$name: wanted exit $want_exit + \"$want_text\", got exit $code (see build/$name.out)"
-    failures=$((failures + 1))
+    fail "$name: wanted exit $want_exit + \"$want_text\", got exit $code (see build/$name.out)"
   fi
 }
 
@@ -140,41 +152,42 @@ echo "TLC checks:"
 
 # 1. Naive spec: must deadlock, and the deadlock must be the four-way
 #    standoff (every car waiting), not some other stuck state.
-expect naive "$ROOT/specs" FourWayStop_Naive $EXIT_DEADLOCK "Error: Deadlock reached."
+expect naive specs FourWayStop_Naive $EXIT_DEADLOCK "$MSG_DEADLOCK"
 trace="$(trace_header; extract_trace <<<"$LAST_OUTPUT")"
 final_state="$(grep '^state = ' <<<"$trace" | tail -n 1)"
 if [[ "$final_state" == *'N |-> "waiting"'*'S |-> "waiting"'*'E |-> "waiting"'*'W |-> "waiting"'* ]]; then
-  log PASS "naive: deadlocked state has all four cars waiting"
+  pass "naive: deadlocked state has all four cars waiting"
 else
-  log FAIL "naive: deadlocked state is not the four-way standoff: $final_state"
-  failures=$((failures + 1))
+  fail "naive: deadlocked state is not the four-way standoff: $final_state"
 fi
 if $write_trace; then
   mkdir -p "$(dirname "$TRACE_FILE")"
   printf '%s\n' "$trace" > "$TRACE_FILE"
   log INFO "wrote ${TRACE_FILE#"$ROOT"/}"
 elif [[ -f "$TRACE_FILE" ]] && diff -q <(printf '%s\n' "$trace") "$TRACE_FILE" >/dev/null; then
-  log PASS "naive: docs/naive-deadlock-trace.txt matches TLC's output"
+  pass "naive: docs/naive-deadlock-trace.txt matches TLC's output"
 else
-  log FAIL "naive: docs/naive-deadlock-trace.txt is missing or stale (run 'make trace')"
-  failures=$((failures + 1))
+  fail "naive: docs/naive-deadlock-trace.txt is missing or stale (run 'make trace')"
 fi
 # TLC stops at the first deadlock, so check the naive spec's other stuck
 # states separately: each one must be the standoff or the all-gone end.
-expect naive-stuck-states "$ROOT/tests" MC_NaiveStuckStates $EXIT_OK "Model checking completed. No error has been found."
+expect naive-stuck-states tests MC_NaiveStuckStates $EXIT_OK "$MSG_OK"
 
 # 2. Fixed spec: TypeOK, Safety, deadlock freedom, Liveness, NoStarvation.
-expect fixed "$ROOT/specs" FourWayStop $EXIT_OK "Model checking completed. No error has been found."
-if ! grep -qE 'Checking [0-9]+ branches of temporal properties' <<<"$LAST_OUTPUT"; then
-  log FAIL "fixed: TLC did not check the temporal properties"
-  failures=$((failures + 1))
+#    "No error" would also be printed if the PROPERTY lines were dropped from
+#    the config, so confirm TLC really ran the temporal check.
+expect fixed specs FourWayStop $EXIT_OK "$MSG_OK"
+if grep -qE 'Checking [0-9]+ branches of temporal properties' <<<"$LAST_OUTPUT"; then
+  pass "fixed: TLC checked the temporal properties"
+else
+  fail "fixed: TLC did not check the temporal properties"
 fi
 
 # 3. Variations of the fixed spec that show each piece is load-bearing.
-expect no-tiebreak   "$ROOT/tests" MC_NoTieBreak   $EXIT_DEADLOCK "Error: Deadlock reached."
-expect no-mutex      "$ROOT/tests" MC_NoMutex      $EXIT_SAFETY   "Error: Invariant Safety is violated."
-expect no-fairness   "$ROOT/tests" MC_NoFairness   $EXIT_LIVENESS "Error: Temporal properties were violated."
-expect weak-fairness "$ROOT/tests" MC_WeakFairness $EXIT_OK       "Model checking completed. No error has been found."
+expect no-tiebreak   tests MC_NoTieBreak   $EXIT_DEADLOCK "$MSG_DEADLOCK"
+expect no-mutex      tests MC_NoMutex      $EXIT_SAFETY   "$MSG_SAFETY"
+expect no-fairness   tests MC_NoFairness   $EXIT_LIVENESS "$MSG_LIVENESS"
+expect weak-fairness tests MC_WeakFairness $EXIT_OK       "$MSG_OK"
 
 if [[ $failures -eq 0 ]]; then
   echo "All checks passed."
