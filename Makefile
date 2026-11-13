@@ -8,7 +8,7 @@
 #   make clean   remove TLC scratch output
 #
 # Override JAVA or TLA2TOOLS on the command line if needed, e.g.
-#   make check TLA2TOOLS=~/Downloads/tla2tools.jar
+#   make check TLA2TOOLS=$HOME/Downloads/tla2tools.jar
 
 # Pinned release of the official TLA+ tools (TLC 2.19). The checksum makes
 # `make fetch` refuse a jar that is not byte-for-byte the release asset.
@@ -33,6 +33,8 @@ test: check
 trace:
 	scripts/check.sh --write-trace
 
+# TLC exits non-zero here because the naive spec deadlocks by design; `|| true`
+# keeps make from reporting that expected result as a build failure.
 naive:
 	cd specs && $(TLC) -metadir ../build/naive -config FourWayStop_Naive.cfg FourWayStop_Naive.tla || true
 
