@@ -63,6 +63,23 @@ run_tlc() {
      -metadir "$BUILD/$module" -config "$module.cfg" "$module.tla" 2>&1)
 }
 
+# strip_root -- copy stdin to stdout with every "$ROOT/" prefix removed, so
+# a saved log names specs/FourWayStop.tla instead of a machine-specific
+# absolute path and can be shared as is. awk's index() matches literally,
+# so characters in the path that are special to sed or regexes are safe.
+strip_root() {
+  ROOT_PREFIX="$ROOT/" awk '
+    {
+      rest = $0; out = ""
+      while ((i = index(rest, ENVIRON["ROOT_PREFIX"])) > 0) {
+        out = out substr(rest, 1, i - 1)
+        rest = substr(rest, i + length(ENVIRON["ROOT_PREFIX"]))
+      }
+      print out rest
+    }
+  '
+}
+
 # extract_trace -- read TLC output on stdin, print only the counterexample
 # and the state-space summary. Drops version banners, timestamps, pids and
 # absolute paths, so the result is stable and safe to commit.
@@ -93,13 +110,14 @@ HEADER
 #   Runs one model and records PASS or FAIL.
 #   WANT_EXIT  TLC exit code this model must produce
 #   WANT_TEXT  a fixed string that must appear in TLC's output
-# Side effects: increments `failures` on mismatch; leaves the raw output in
-# build/NAME.out for debugging; sets LAST_OUTPUT for follow-up assertions.
+# Side effects: increments `failures` on mismatch; leaves the output (paths
+# made repo-relative) in build/NAME.out for debugging; sets LAST_OUTPUT for
+# follow-up assertions.
 expect() {
   local name="$1" dir="$2" module="$3" want_exit="$4" want_text="$5"
   local out code
   out="$(run_tlc "$dir" "$module")"; code=$?
-  printf '%s\n' "$out" > "$BUILD/$name.out"
+  strip_root <<<"$out" > "$BUILD/$name.out"
   LAST_OUTPUT="$out"
   if [[ $code -eq $want_exit ]] && grep -qF "$want_text" <<<"$out"; then
     log PASS "$name: exit $code, \"$want_text\""
