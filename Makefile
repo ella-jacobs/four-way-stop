@@ -2,6 +2,7 @@
 #
 #   make fetch   download the pinned TLA+ tools jar into tools/ (not committed)
 #   make check   run every model in TLC and assert the expected verdicts
+#   make test    same as make check
 #   make trace   regenerate docs/naive-deadlock-trace.txt from a fresh TLC run
 #   make naive   show TLC's raw output for the naive (deadlocking) spec
 #   make fixed   show TLC's raw output for the fixed spec
@@ -20,7 +21,11 @@ JAVA      ?= java
 TLA2TOOLS ?= tools/tla2tools.jar
 export JAVA TLA2TOOLS
 
-TLC := $(JAVA) -XX:+UseParallelGC -cp $(abspath $(TLA2TOOLS)) tlc2.TLC -workers 1 -cleanup
+# Same JVM and TLC flags as scripts/check.sh, so `make naive` prints the
+# exact counterexample saved in docs/. ParallelGC is the collector TLC asks
+# for (it warns without it).
+TLC := $(JAVA) -XX:+UseParallelGC -cp $(abspath $(TLA2TOOLS)) tlc2.TLC \
+       -workers 1 -fp 0 -cleanup
 
 .PHONY: check test trace naive fixed fetch clean
 
@@ -36,10 +41,12 @@ trace:
 # TLC exits non-zero here because the naive spec deadlocks by design; `|| true`
 # keeps make from reporting that expected result as a build failure.
 naive:
-	cd specs && $(TLC) -metadir ../build/naive -config FourWayStop_Naive.cfg FourWayStop_Naive.tla || true
+	cd specs && $(TLC) -metadir ../build/naive \
+	  -config FourWayStop_Naive.cfg FourWayStop_Naive.tla || true
 
 fixed:
-	cd specs && $(TLC) -metadir ../build/fixed -config FourWayStop.cfg FourWayStop.tla
+	cd specs && $(TLC) -metadir ../build/fixed \
+	  -config FourWayStop.cfg FourWayStop.tla
 
 fetch: tools/tla2tools.jar
 
